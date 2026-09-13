@@ -101,8 +101,10 @@ private:
     [[nodiscard]] static remote_control::MouseButton toProtocolButton(
         Qt::MouseButton _button) noexcept;
 
-    QImage m_screenImage;               ///< Most recently received remote-screen image.
-    QTimer* m_moveEventTimer{nullptr};  ///< Rate-limits emitted cursor-move events.
+    QImage m_screenImage;              ///< Most recently received remote-screen image.
+    /// @uml{composition}
+    /// Rate-limits emitted cursor-move events.
+    QTimer* m_moveEventTimer{nullptr};
     remote_control::MouseEventPacket m_pendingMoveEvent;  ///< Latest unsent cursor position.
     bool m_hasPendingMoveEvent{false};  ///< Whether a cursor position is waiting to be emitted.
 };

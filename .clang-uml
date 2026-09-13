@@ -1,0 +1,115 @@
+compilation_database_dir: .
+output_directory: docs/uml/generated
+relative_to: .
+generate_method_arguments: abbreviated
+include_relations_also_as_members: false
+
+diagrams:
+  common_protocol_classes:
+    type: class
+    title: 远程控制 - 公共协议类图
+    glob:
+      - src/common/*.cpp
+    include:
+      paths:
+        - include/common
+        - src/common
+    exclude:
+      paths:
+        - build
+      namespaces:
+        - std
+    generate_packages: false
+    plantuml:
+      before:
+        - left to right direction
+
+  client_classes:
+    type: class
+    title: 远程控制 - 客户端类图
+    relationship_hints:
+      std::unique_ptr: composition
+      std::shared_ptr: aggregation
+    glob:
+      - src/client/*.cpp
+    include:
+      paths:
+        - include/client
+        - src/client
+        - include/common
+    exclude:
+      paths:
+        - build
+      namespaces:
+        - std
+    generate_packages: true
+    package_type: namespace
+    plantuml:
+      before:
+        - left to right direction
+
+  server_application_classes:
+    type: class
+    title: 远程控制 - 服务端应用类图
+    relationship_hints:
+      std::unique_ptr: composition
+      std::shared_ptr: aggregation
+    glob:
+      - src/server/*.cpp
+    include:
+      paths:
+        - include/server
+        - src/server
+        - server_transport/include
+    exclude:
+      paths:
+        - build
+      namespaces:
+        - std
+    generate_packages: true
+    package_type: namespace
+    plantuml:
+      before:
+        - left to right direction
+
+  server_transport_classes:
+    type: class
+    title: 远程控制 - IOCP 传输层类图
+    relationship_hints:
+      std::unique_ptr: composition
+      std::shared_ptr: aggregation
+    glob:
+      - server_transport/src/*.cpp
+    include:
+      paths:
+        - server_transport/include
+        - server_transport/internal
+        - include/common
+    exclude:
+      paths:
+        - build
+      namespaces:
+        - std
+    generate_packages: true
+    package_type: namespace
+    plantuml:
+      before:
+        - left to right direction
+
+  server_transport_includes:
+    type: include
+    title: 远程控制 - IOCP 传输层头文件包含关系
+    glob:
+      - server_transport/src/*.cpp
+    include:
+      paths:
+        - server_transport
+        - include/common
+    exclude:
+      paths:
+        - build
+    generate_packages: true
+    generate_system_headers: false
+    plantuml:
+      before:
+        - left to right direction

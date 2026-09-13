@@ -151,11 +151,16 @@ private:
      */
     [[nodiscard]] static QString joinPath(QString const& _basePath, QString const& _fileName);
 
-    RemoteClient* m_client{nullptr};  ///< Client facade shared by all window operations.
-    RemoteScreenWindow* m_remoteScreenWindow{nullptr};  ///< Lazily created remote-screen dialog.
-    std::unique_ptr<Ui::MainWindow> m_ui;               ///< Generated main-window user interface.
-    QProgressDialog* m_downloadProgressDialog{
-        nullptr};                            ///< Progress dialog for the active download.
+    /// @uml{composition}
+    /// Parent-owned client facade shared by all window operations.
+    RemoteClient* m_client{nullptr};
+    /// @uml{composition}
+    /// Parent-owned remote-screen dialog.
+    RemoteScreenWindow* m_remoteScreenWindow{nullptr};
+    std::unique_ptr<Ui::MainWindow> m_ui;  ///< Generated main-window user interface.
+    /// @uml{composition}
+    /// Progress dialog for the active download.
+    QProgressDialog* m_downloadProgressDialog{nullptr};
     QString m_activeDownloadPath;            ///< Remote path of the active download.
     bool m_connectionVerified{false};        ///< Whether the current endpoint was tested.
     bool m_connectionTestPending{false};     ///< Whether a connection test is outstanding.

@@ -126,8 +126,12 @@ private:
     /** @brief Destroys the active socket and clears protocol buffering. */
     void resetSocket();
 
-    QTcpSocket* m_socket{nullptr};            ///< Socket dedicated to the active download.
-    QTimer* m_timeoutTimer{nullptr};          ///< Detects inactivity during the active download.
+    /// @uml{composition}
+    /// Parent-owned socket dedicated to the active download.
+    QTcpSocket* m_socket{nullptr};
+    /// @uml{composition}
+    /// Detects inactivity during the active download.
+    QTimer* m_timeoutTimer{nullptr};
     std::unique_ptr<QSaveFile> m_outputFile;  ///< Transactional local output file.
     QString m_host;                           ///< Server host name or address.
     quint16 m_port{0};                        ///< Server TCP port.

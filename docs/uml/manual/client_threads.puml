@@ -1,0 +1,67 @@
+@startuml
+title 远程控制客户端 - 对象所有权与线程归属
+top to bottom direction
+skinparam linetype polyline
+
+package "GUI 线程" {
+    class MainWindow
+    class RemoteScreenWindow
+    class RemoteClient
+    class OneShotRequest
+    class "QThread\nm_screenStreamThread" as ScreenThreadController <<线程控制对象>>
+    class "QThread\nm_controlStreamThread" as ControlThreadController <<线程控制对象>>
+    class "QThread\nm_fileDownloadThread" as DownloadThreadController <<线程控制对象>>
+}
+
+package "屏幕流工作线程" {
+    class ScreenStreamWorker
+    class "QTcpSocket\n屏幕长连接" as ScreenSocket
+    class "QTimer\n画面请求超时" as ScreenTimer
+}
+
+package "控制流工作线程" {
+    class ControlStreamWorker
+    class "QTcpSocket\n控制长连接" as ControlSocket
+    class "QTimer\n控制命令超时" as ControlTimer
+}
+
+package "下载工作线程" {
+    class FileDownloadWorker
+    class "QTcpSocket\n当前下载连接" as DownloadSocket
+    class "QTimer\n下载空闲超时" as DownloadTimer
+    class QSaveFile
+}
+
+MainWindow *-- RemoteClient : QObject parent
+MainWindow *-- RemoteScreenWindow : QObject parent（按需创建）
+RemoteClient *-- OneShotRequest : QObject parent（每个短请求）
+
+RemoteClient *-- ScreenThreadController : QObject parent
+RemoteClient *-- ControlThreadController : QObject parent
+RemoteClient *-- DownloadThreadController : QObject parent
+
+ScreenThreadController ..> ScreenStreamWorker : moveToThread()\nfinished -> deleteLater()
+ControlThreadController ..> ControlStreamWorker : moveToThread()\nfinished -> deleteLater()
+DownloadThreadController ..> FileDownloadWorker : moveToThread()\nfinished -> deleteLater()
+
+ScreenStreamWorker *-- ScreenSocket : QObject parent
+ScreenStreamWorker *-- ScreenTimer : QObject parent
+ControlStreamWorker *-- ControlSocket : QObject parent
+ControlStreamWorker *-- ControlTimer : QObject parent
+FileDownloadWorker *-- DownloadSocket : QObject parent
+FileDownloadWorker *-- DownloadTimer : QObject parent
+FileDownloadWorker *-- QSaveFile : unique_ptr
+
+note bottom of RemoteClient
+三个 QThread 控制对象本身属于 GUI 线程。
+RemoteClient 保存三个 worker 的非拥有指针；
+worker 的销毁由 QThread::finished 信号触发。
+end note
+
+legend bottom
+|= 关系 |= 含义 |
+| A *-- B | A 负责 B 的生命周期 |
+| A --> B | A 保存 B 的非拥有指针 |
+| A ..> B | 线程归属或销毁信号关系 |
+endlegend
+@enduml

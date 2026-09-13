@@ -41,10 +41,16 @@ private:
      */
     void showError(QString const& _title, QString const& _message);
 
+    /// @uml{association}
+    /// Non-owning server controlled by the tray interface.
     RemoteControlServer* m_server{
-        nullptr};                          ///< Non-owning server controlled by the tray interface.
-    QSystemTrayIcon* m_trayIcon{nullptr};  ///< Parent-owned system tray icon.
-    QMenu* m_trayMenu{nullptr};            ///< Context menu released with this controller.
+        nullptr};
+    /// @uml{composition}
+    /// Parent-owned system tray icon.
+    QSystemTrayIcon* m_trayIcon{nullptr};
+    /// @uml{composition}
+    /// Context menu released with this controller.
+    QMenu* m_trayMenu{nullptr};
     QAction* m_statusAction{nullptr};      ///< Read-only server status action.
     QAction* m_elevateAction{nullptr};     ///< Restarts the server with elevation.
     QAction* m_installStartupAction{nullptr};  ///< Enables startup for the current user.
