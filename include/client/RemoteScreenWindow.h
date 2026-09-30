@@ -47,9 +47,15 @@ private:
     /** @brief Schedules the next frame within the configured frame-rate limit. */
     void scheduleNextFrame();
 
-    RemoteClient* m_client{nullptr};  ///< Non-owning client used for screen and control requests.
-    RemoteScreenWidget* m_screenWidget{nullptr};   ///< Child widget that displays remote frames.
+    /// @uml{association}
+    /// Non-owning client used for screen and control requests.
+    RemoteClient* m_client{nullptr};
+    /// @uml{composition}
+    /// Parent-owned widget that displays remote frames.
+    RemoteScreenWidget* m_screenWidget{nullptr};
     std::unique_ptr<Ui::RemoteScreenWindow> m_ui;  ///< Generated remote-screen user interface.
-    QTimer* m_frameRequestTimer{nullptr};  ///< Schedules the next bounded-rate frame request.
+    /// @uml{composition}
+    /// Schedules the next bounded-rate frame request.
+    QTimer* m_frameRequestTimer{nullptr};
     QElapsedTimer m_frameRequestElapsed;   ///< Measures time spent on the current frame.
 };

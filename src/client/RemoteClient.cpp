@@ -444,7 +444,9 @@ private:
         this->requestDeletion();
     }
 
-    RemoteClient* m_client{nullptr};  ///< Receives the completed request result.
+    /// @uml{association}
+    /// Non-owning facade that receives the completed result.
+    RemoteClient* m_client{nullptr};
     QString m_host;                   ///< Server host name or address.
     quint16 m_port{0};                ///< Server TCP port.
     quint64 m_generation{0};          ///< Endpoint generation captured at request start.
@@ -452,8 +454,12 @@ private:
         remote_control::Command::TestConnection};  ///< Command sent by this request.
     QByteArray m_payload;                          ///< Command-specific payload.
     QString m_context;                             ///< Result path or label.
-    QTcpSocket m_socket;                           ///< Socket dedicated to this request.
-    QTimer* m_timeoutTimer{nullptr};               ///< Detects request inactivity.
+    /// @uml{composition}
+    /// Socket dedicated to this request.
+    QTcpSocket m_socket;
+    /// @uml{composition}
+    /// Detects request inactivity.
+    QTimer* m_timeoutTimer{nullptr};
     QByteArray m_buffer;                           ///< Unparsed received bytes.
     QList<remote_control::FileEntry> m_entries;    ///< Accumulated directory entries.
     RequestState m_state{RequestState::Active};    ///< Current request lifecycle state.

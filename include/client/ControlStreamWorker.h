@@ -154,8 +154,12 @@ private:
      */
     [[nodiscard]] static bool isMouseMoveOnly(ControlCommand const& _command);
 
-    QTcpSocket* m_socket{nullptr};    ///< Persistent socket owned by the worker thread.
-    QTimer* m_timeoutTimer{nullptr};  ///< Deadline timer for connection and command responses.
+    /// @uml{composition}
+    /// Parent-owned persistent socket in the worker thread.
+    QTcpSocket* m_socket{nullptr};
+    /// @uml{composition}
+    /// Deadline timer for connection and command responses.
+    QTimer* m_timeoutTimer{nullptr};
     QString m_host;                   ///< Host name or address of the active endpoint.
     quint16 m_port{0};                ///< TCP port of the active endpoint.
     QByteArray m_buffer;              ///< Bytes waiting to form complete response packets.

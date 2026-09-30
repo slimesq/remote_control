@@ -45,6 +45,8 @@ Qt 5.15 和 Qt 6 的 MSVC Kit。
   [IOCP 基础学习路线](https://github.com/slimesq/IOCP/blob/main/docs/IOCP%E5%AD%A6%E4%B9%A0%E8%B7%AF%E7%BA%BF.md)。
 - 理解 IOCP 在本项目中的状态机和安全停机：
   [IOCP 服务端系统架构](docs/ServerArchitecture.md)。
+- 生成并阅读类图、CMake 目标依赖图、线程图和 include 图：
+  [clang-uml 与 PlantUML](docs/UmlDiagrams.md)。
 - 查询 Packet、命令和 payload：[远程控制协议参考](docs/ProtocolReference.md)。
 
 [项目代码学习指南](docs/StudyGuide.md)是本仓库唯一的完整阅读顺序，按“协议 → 客户端 →

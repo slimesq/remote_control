@@ -66,6 +66,22 @@
             "dependsOn": "CMake: Build Debug Tests",
             "dependsOrder": "sequence",
             "problemMatcher": []
+        },
+        {
+            "label": "UML: Setup Local Tools",
+            "type": "shell",
+            "command": "powershell.exe",
+            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}\\scripts\\Setup-UmlTools.ps1"],
+            "problemMatcher": []
+        },
+        {
+            "label": "UML: Generate SVG Diagrams",
+            "type": "shell",
+            "command": "powershell.exe",
+            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}\\scripts\\Generate-Uml.ps1"],
+            "dependsOn": "CMake: Configure Debug",
+            "dependsOrder": "sequence",
+            "problemMatcher": []
         }
     ]
 }

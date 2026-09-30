@@ -106,8 +106,12 @@ private:
     /** @brief Destroys the socket and clears buffered protocol data. */
     void resetSocket();
 
-    QTcpSocket* m_socket{nullptr};    ///< Persistent remote-screen socket.
-    QTimer* m_timeoutTimer{nullptr};  ///< Deadline timer for the active frame request.
+    /// @uml{composition}
+    /// Parent-owned persistent remote-screen socket.
+    QTcpSocket* m_socket{nullptr};
+    /// @uml{composition}
+    /// Deadline timer for the active frame request.
+    QTimer* m_timeoutTimer{nullptr};
     QString m_host;                   ///< Host name or address of the active endpoint.
     quint16 m_port{0};                ///< TCP port of the active endpoint.
     quint64 m_generation{0};          ///< Screen-stream generation of the active request.
