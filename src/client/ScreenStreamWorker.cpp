@@ -139,7 +139,10 @@ void ScreenStreamWorker::onReadyRead()
 
     this->m_state = ScreenStreamState::Idle;
     this->m_timeoutTimer->stop();
+
+    // Deliver the current frame for display.
     emit this->frameReady(this->m_generation, image);
+    // Signal request completion to clear the pending state and schedule the next frame.
     emit this->requestFinished(this->m_generation);
 }
 

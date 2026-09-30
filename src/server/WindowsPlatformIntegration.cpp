@@ -52,7 +52,7 @@ RECT virtualDesktopBounds() noexcept
     int const top{GetSystemMetrics(SM_YVIRTUALSCREEN)};
     return {left,
             top,
-            left + GetSystemMetrics(SM_CXVIRTUALSCREEN),
+            left + GetSystemMetrics(SM_CXVIRTUALSCREEN),  // C is Count
             top + GetSystemMetrics(SM_CYVIRTUALSCREEN)};
 }
 
@@ -102,6 +102,13 @@ DWORD mouseUpFlag(remote_control::MouseButton _button)
  * @brief Quotes and escapes a Windows command-line argument.
  * @param _value Argument value to quote.
  * @return Quoted command-line argument.
+ * @par Example
+ * The values below are actual text, not C++ string literals:
+ * @verbatim
+ * Input:  hello "Qt"
+ * Output: "hello \"Qt\""
+ * @endverbatim
+ * Outer quotes keep spaces in one argument; backslashes escape the inner quotes.
  */
 QString quoteArgument(QString const& _value)
 {
@@ -155,6 +162,8 @@ public:
             return {};
         }
         bool const ready{this->ensureBuffer(screenDc, width, height)};
+
+        // Blt is bit-block transfer
         BOOL const copied{
             ready ? BitBlt(
                         this->m_memoryDc, 0, 0, width, height, screenDc, 0, 0, SRCCOPY | CAPTUREBLT)
@@ -204,11 +213,17 @@ private:
         }
 
         BITMAPINFO bitmapInfo{};
+        // Bitmap header size, in bytes.
         bitmapInfo.bmiHeader.biSize = static_cast<DWORD>(sizeof(BITMAPINFOHEADER));
+        // Bitmap width, in pixels.
         bitmapInfo.bmiHeader.biWidth = _width;
+        // Negative height selects top-down storage; the actual height remains _height.
         bitmapInfo.bmiHeader.biHeight = -_height;
+        // Must be 1, as required by the API.
         bitmapInfo.bmiHeader.biPlanes = 1;
+        // This project uses 32 bits per pixel (4 bytes).
         bitmapInfo.bmiHeader.biBitCount = CaptureBitsPerPixel;
+        // BI_RGB specifies uncompressed RGB data.
         bitmapInfo.bmiHeader.biCompression = BI_RGB;
         void* pixelData{nullptr};
         auto const bitmap{
@@ -456,20 +471,21 @@ bool WindowsPlatformIntegration::openLocalFile(QString const& _path)
 
 bool WindowsPlatformIntegration::isRunningAsAdmin()
 {
-    SID_IDENTIFIER_AUTHORITY authority{SECURITY_NT_AUTHORITY};
+    SID_IDENTIFIER_AUTHORITY authority{SECURITY_NT_AUTHORITY};  // Windows NT SID authority (5).
     PSID adminGroup{nullptr};
     BOOL isAdmin{FALSE};
-    if (AllocateAndInitializeSid(&authority,
-                                 2,
-                                 SECURITY_BUILTIN_DOMAIN_RID,
-                                 DOMAIN_ALIAS_RID_ADMINS,
-                                 0,
-                                 0,
-                                 0,
-                                 0,
-                                 0,
-                                 0,
-                                 &adminGroup))
+    if (AllocateAndInitializeSid(
+            &authority,
+            2,
+            SECURITY_BUILTIN_DOMAIN_RID,  // Built-in system domain RID (32).
+            DOMAIN_ALIAS_RID_ADMINS,      // Built-in Administrators group RID (544).
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            &adminGroup))
     {
         CheckTokenMembership(nullptr, adminGroup, &isAdmin);
         FreeSid(adminGroup);
@@ -490,7 +506,8 @@ bool WindowsPlatformIntegration::relaunchElevated(QStringList const& _arguments,
     }
     QString const nativeArgs{quotedArguments.join(' ')};
 
-    // 2. Request elevation through the Windows "runas" verb.
+    // 2. Use the Windows "runas" verb to start a new process as administrator.
+    // UAC may prompt for consent or administrator credentials before launch.
     auto const result{ShellExecuteW(
         nullptr,
         L"runas",
