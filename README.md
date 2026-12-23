@@ -40,6 +40,8 @@ Qt 5.15 和 Qt 6 的 MSVC Kit。
 - 了解项目功能及其技术实现：[项目功能与技术实现](docs/FeaturesAndDesign.md)。
 - 理解设计原则、设计模式与工程取舍：[设计思想与设计模式](docs/DesignPrinciples.md)。
 - 系统学习项目代码：[项目代码学习指南](docs/StudyGuide.md)。
+- 面试前复盘：[项目自测](docs/10-项目自测.md) · [客户端场景：MVC 与 Qt](docs/客户端场景自测.md) ·
+  [服务端场景：IOCP 与线程池](docs/服务端场景自测.md)。
 - 理解客户端对象、线程和连接：[客户端系统架构](docs/ClientArchitecture.md)。
 - 学习 IOCP 基础概念与渐进练习：
   [IOCP 基础学习路线](https://github.com/slimesq/IOCP/blob/main/docs/IOCP%E5%AD%A6%E4%B9%A0%E8%B7%AF%E7%BA%BF.md)。
