@@ -207,22 +207,16 @@ private:
 
     QString m_host{QStringLiteral("127.0.0.1")};        ///< Configured server host name or address.
     quint16 m_port{remote_control::DefaultServerPort};  ///< Configured server TCP port.
-    /// @uml{composition}
     /// Parent-owned thread controller for remote-screen network I/O.
     QThread* m_screenStreamThread{nullptr};
-    /// @uml{association}
     /// Non-owning pointer to the persistent screen-stream worker.
     ScreenStreamWorker* m_screenStreamWorker{nullptr};
-    /// @uml{composition}
     /// Parent-owned thread controller for remote-control network I/O.
     QThread* m_controlStreamThread{nullptr};
-    /// @uml{association}
     /// Non-owning pointer to the persistent input-control worker.
     ControlStreamWorker* m_controlStreamWorker{nullptr};
-    /// @uml{composition}
     /// Parent-owned thread controller for file-download network I/O.
     QThread* m_fileDownloadThread{nullptr};
-    /// @uml{association}
     /// Non-owning pointer to the worker that performs one download.
     FileDownloadWorker* m_fileDownloadWorker{nullptr};
     bool m_screenFramePending{false};      ///< Whether one frame request is awaiting completion.

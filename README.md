@@ -36,24 +36,13 @@ Qt 5.15 和 Qt 6 的 MSVC Kit。
 
 ## 文档入口
 
+- [项目架构与设计](docs/项目架构与设计.md)从一次下载和鼠标操作讲起，串起两端架构、连接分工、
+  协议、背压和安全停机。文末附[源码阅读路线](docs/项目架构与设计.md#源码阅读路线)。
+- [项目自测](docs/项目自测.md)将客户端和服务端场景融入问答，附
+  [15 分钟复盘](docs/项目自测.md#15-分钟复盘)和逐题源码链接。
 - 第一次构建或查找参数：[构建与运行脚本](scripts/README.md)。
-- 了解项目功能及其技术实现：[项目功能与技术实现](docs/FeaturesAndDesign.md)。
-- 理解设计原则、设计模式与工程取舍：[设计思想与设计模式](docs/DesignPrinciples.md)。
-- 系统学习项目代码：[项目代码学习指南](docs/StudyGuide.md)。
-- 面试前复盘：[项目自测](docs/10-项目自测.md) · [客户端场景：MVC 与 Qt](docs/客户端场景自测.md) ·
-  [服务端场景：IOCP 与线程池](docs/服务端场景自测.md)。
-- 理解客户端对象、线程和连接：[客户端系统架构](docs/ClientArchitecture.md)。
 - 学习 IOCP 基础概念与渐进练习：
   [IOCP 基础学习路线](https://github.com/slimesq/IOCP/blob/main/docs/IOCP%E5%AD%A6%E4%B9%A0%E8%B7%AF%E7%BA%BF.md)。
-- 理解 IOCP 在本项目中的状态机和安全停机：
-  [IOCP 服务端系统架构](docs/ServerArchitecture.md)。
-- 生成并阅读类图、CMake 目标依赖图、线程图和 include 图：
-  [clang-uml 与 PlantUML](docs/UmlDiagrams.md)。
-- 查询 Packet、命令和 payload：[远程控制协议参考](docs/ProtocolReference.md)。
-
-[项目代码学习指南](docs/StudyGuide.md)是本仓库唯一的完整阅读顺序，按“协议 → 客户端 →
-服务端边界 → IOCP → 测试”组织。通用 IOCP 原理和基础练习由外部 IOCP 仓库维护，本仓库文档
-只解释它们在 `remote_control` 中的具体应用。已经读完客户端时，可以直接从服务端阶段继续。
 
 ## 环境要求
 
@@ -172,9 +161,8 @@ Qt Creator 生成的 `CMakeLists.txt.user`、`*.creator.user` 和 `build/` 内�
 - `RemoteControlServer` 是唯一服务端程序；独立的 IOCP transport target 负责网络完成通知，
   有界任务池负责阻塞业务，并通过 `RemoteControlHostServices` 接入 Windows/Qt 主机能力。
 
-完整的对象、线程、连接和关闭关系分别见
-[客户端系统架构](docs/ClientArchitecture.md)与
-[IOCP 服务端系统架构](docs/ServerArchitecture.md)。
+相关设计见[四类连接](docs/项目架构与设计.md#四类连接)、
+[任务分工与背压](docs/项目架构与设计.md#任务分工与背压)和[关闭与停机](docs/项目架构与设计.md#关闭与停机)。
 
 ## 测试
 

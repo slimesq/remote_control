@@ -444,7 +444,6 @@ private:
         this->requestDeletion();
     }
 
-    /// @uml{association}
     /// Non-owning facade that receives the completed result.
     RemoteClient* m_client{nullptr};
     QString m_host;                   ///< Server host name or address.
@@ -454,10 +453,8 @@ private:
         remote_control::Command::TestConnection};  ///< Command sent by this request.
     QByteArray m_payload;                          ///< Command-specific payload.
     QString m_context;                             ///< Result path or label.
-    /// @uml{composition}
     /// Socket dedicated to this request.
     QTcpSocket m_socket;
-    /// @uml{composition}
     /// Detects request inactivity.
     QTimer* m_timeoutTimer{nullptr};
     QByteArray m_buffer;                           ///< Unparsed received bytes.

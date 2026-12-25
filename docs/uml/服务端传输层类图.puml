@@ -1,0 +1,290 @@
+@startuml
+title RemoteControlServerTransport　·　IOCP 传输层类图
+
+skinparam defaultFontName "Microsoft YaHei UI"
+skinparam defaultFontColor #1E334A
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam classBackgroundColor #F8FAFC
+skinparam classBorderColor #64748B
+skinparam classHeaderBackgroundColor #E6EEF7
+skinparam classFontStyle bold
+skinparam classAttributeFontSize 13
+skinparam stereotypeFontSize 11
+skinparam arrowColor #475569
+skinparam arrowFontColor #304C69
+skinparam arrowFontSize 12
+skinparam packageStyle rectangle
+skinparam packageBorderColor #94A3B8
+skinparam packageTitleAlignment right
+skinparam packageFontColor #21425F
+skinparam titleFontSize 21
+skinparam legendBackgroundColor #F8FAFC
+skinparam legendBorderColor #CBD5E1
+skinparam legendFontSize 14
+skinparam nodesep 36
+skinparam ranksep 54
+hide empty members
+
+package "构建与公共入口" #F1F5F9 {
+    class "server_transport/CMakeLists.txt\n<size:11>静态库 · RemoteControl::ServerTransport</size>\n<size:11>Qt Core · RemoteControlCommon · ws2_32 · mswsock</size>" as Build <<artifact>>
+    class "RemoteControlTransport\n<size:11>include/RemoteControlTransport.h / src/RemoteControlTransport.cpp</size>" as Transport {
+        - m_impl: unique_ptr<Impl>
+        + RemoteControlTransport(hostServices: RemoteControlHostServices&)
+        + RemoteControlTransport(hostServices, options)
+        + start(port: quint16 = DefaultServerPort): bool
+        + stop(): void
+        + listeningPort() const: quint16
+    }
+    Build -[hidden]right- Transport
+}
+
+package "内部日志" #F1F5F9 {
+    class "internal/RemoteControlTransportLog.h / .cpp" as Log <<自由函数>> {
+        writeTransportLog(level: TransportLogLevel, event, fields): void
+    }
+    enum TransportLogLevel {
+        Debug
+        Info
+        Warning
+        Critical
+    }
+    Transport -[hidden]right- Log
+    Log -right-> TransportLogLevel : level
+}
+
+package "传输调度" #EDF5FF {
+    class "RemoteControlTransportOptions\n<size:11>include/RemoteControlTransport.h · 默认值</size>" as Options <<struct>> {
+        + initialAcceptCount: int = 8
+        + minimumCompletionWorkerCount: int = 2
+        + maximumCompletionWorkerCount: int = 4
+        + shellCommandWorkerCount: int = 2
+        + fileWorkerCount: int = 4
+        + screenCaptureWorkerCount: int = 2
+        + maximumQueuedShellCommandTasks: size_t = 16
+        + maximumQueuedFileTasks: size_t = 64
+        + maximumQueuedScreenCaptureTasks: size_t = 8
+        + maximumConnections: size_t = 256
+        + maximumScreenStreamConnections: int = 4
+        + maximumControlStreamConnections: int = 4
+        + firstRequestIdleTimeoutMs: qint64 = 15000
+        + oneShotIdleTimeoutMs: qint64 = 30000
+        + fileTransferIdleTimeoutMs: qint64 = 30000
+        + screenStreamIdleTimeoutMs: qint64 = 30000
+        + controlStreamIdleTimeoutMs: qint64 = 300000
+    }
+    class "RemoteControlTransport::Impl\n<size:11>internal/RemoteControlTransportImpl.h · 私有嵌套类</size>" as Impl {
+        - m_shellCommandTaskPool: TaskPool
+        - m_fileTaskPool: TaskPool
+        - m_screenCaptureTaskPool: TaskPool
+        - m_listenSocket: SOCKET
+        - m_completionPort: HANDLE
+        - m_completionThreads: vector<thread>
+        - m_idleTimeoutThread: thread
+        - m_stopping: atomic_bool
+        - m_pendingAcceptOperationCount: atomic_int
+        - m_pendingIoOperationCount: atomic_int
+        - m_screenFramePacketCache: QByteArray
+        - m_screenFrameCacheId: quint64
+        -- RemoteControlTransport.cpp --
+        + start(port: quint16): bool
+        + stop(): void
+        + listeningPort() const: quint16
+        - runCompletionWorker(): void
+        - runIdleTimeoutMonitor(): void
+        - tryBeginOperation(): bool
+        - finishOperation(): void
+        - postAccept(): bool
+        - postReceive(connection): bool
+        - postSend(operation: unique_ptr<IoOperation>): bool
+        - handleAcceptCompletion(operation, success): void
+        - handleReceiveCompletion(operation, success, bytes): void
+        - handleSendCompletion(operation, success, bytes): void
+        - enqueueBytes(connection, bytes): bool
+        - closeConnection(connection, reason): void
+        -- RemoteControlTransportProtocol.cpp --
+        - processReceivedPackets(connection): bool
+        - handleInitialPacket(connection, packet): bool
+        - handleControlPacket(connection, packet): bool
+        - scheduleOpenFile(connection, payload): bool
+        - scheduleScreenFrame(connection): bool
+        - makeScreenFramePacketBytes(connection): QByteArray
+        - completeScreenFrame(connection): void
+        -- RemoteControlTransportFileTransfer.cpp --
+        - scheduleFileRequest(connection, packet): bool
+        - queueDirectoryBatch(connection, transfer): void
+        - queueDownloadChunk(connection, transfer): void
+        - continueFileTransfer(connection): void
+        - deleteTarget(connection, payload): void
+    }
+    interface "RemoteControlHostServices\n<size:11>include/RemoteControlHostServices.h</size>" as Host {
+        + localDriveRoots() const: QStringList
+        + isFilePathAllowed(path: const QString&) const: bool
+        + openFile(path: const QString&): bool
+        + sendMouseEvent(event: const MouseEventPacket&): bool
+        + captureScreenPng(): QByteArray
+        + requestScreenLock(locked: bool): bool
+    }
+    Impl *-left- Options : m_options
+    Impl -right-> Host : m_hostServices\n借用
+}
+
+package "运行环境" #F6F2FF {
+    class "WinsockRuntime\n<size:11>RemoteControlTransportRuntime.cpp</size>" as Winsock {
+        - m_started: bool
+        + WinsockRuntime()
+        + ~WinsockRuntime()
+        + isValid() const: bool
+    }
+    class "TaskPool\n<size:11>RemoteControlTransportRuntime.cpp</size>" as TaskPool {
+        - m_maximumQueuedTasks: size_t
+        - m_stopping: bool
+        - m_mutex: mutex
+        - m_condition: condition_variable
+        - m_tasks: deque<function<void()>>
+        - m_threads: vector<thread>
+        + TaskPool(workerCount, maximumQueuedTasks)
+        + submit(task: function<void()>): bool
+        + stop(): void
+        - runWorker(): void
+    }
+    Winsock -[hidden]right- TaskPool
+}
+
+package "连接登记与配额" #ECF9F5 {
+    class "ConnectionRegistry\n<size:11>RemoteControlTransportRuntime.cpp</size>" as Registry {
+        - m_maximumConnections: size_t
+        - m_maximumScreenStreams, m_maximumControlStreams: int
+        - m_screenStreamCount, m_controlStreamCount: int
+        - m_nextConnectionId: quint64
+        - m_mutex: mutex
+        - m_connectionsBySocket: unordered_map<SOCKET, ConnPtr>
+        + add(socket: SOCKET): ConnPtr
+        + tryClassify(connection, phase: ConnectionPhase): bool
+        + remove(connection, previousPhase: ConnectionPhase): void
+        + snapshot() const: vector<ConnPtr>
+        + size() const: size_t
+    }
+}
+
+package "单次重叠 I/O" #FFF8EA {
+    class "IoOperation\n<size:11>RemoteControlTransportRuntime.cpp</size>" as Op <<struct>> {
+        + connection: shared_ptr<ConnectionContext>
+        + acceptSocket: SOCKET
+        + storage: QByteArray
+        + sendBytes: QByteArray
+        + sendOffset: int
+        + nativeBuffer: WSABUF
+        + IoOperation(type, connection, bufferSize)
+        + IoOperation(connection, bytes: QByteArray)
+        + refreshSendBuffer(): void
+    }
+    class OVERLAPPED <<Win32>>
+    enum IoOperationType {
+        Accept
+        Receive
+        Send
+    }
+    Op -right-|> OVERLAPPED
+    Op -left-> IoOperationType : type
+}
+
+package "连接状态" #ECF9F5 {
+    class "ConnectionContext\n<size:11>internal/RemoteControlTransportImpl.h</size>" as Context <<struct>> {
+        + socket: SOCKET
+        + id: quint64
+        + lastActivityMs: atomic<qint64>
+        + receiveBuffer: QByteArray
+        + socketMutex, sendMutex: mutex
+        + sendQueue: deque<QByteArray>
+        + queuedSendBytes: size_t
+        + sendPending, closeAfterSend: bool
+        + screenFrameMutex, fileTransferMutex: mutex
+        + lastScreenFrameId: atomic<quint64>
+        + fileTransfer: shared_ptr<FileTransferState>
+        + ConnectionContext(socket: SOCKET, id: quint64)
+    }
+    class "ConnectionStateMachine\n<size:11>RemoteControlTransportRuntime.cpp</size>" as State {
+        - m_phase: atomic<ConnectionPhase>
+        + tryClassify(phase: ConnectionPhase): bool
+        + tryBeginClosing(previousPhase: ConnectionPhase*): bool
+        + markClosed(): void
+        + phase() const: ConnectionPhase
+        + isTerminal() const: bool
+    }
+    enum ConnectionPhase {
+        AwaitingRequest
+        OneShot
+        FileTransfer
+        ScreenStream
+        ControlStream
+        Closing
+        Closed
+    }
+    enum ConnectionCloseReason {
+        ServerShutdown
+        PeerDisconnected
+        IoFailure
+        ProtocolViolation
+        IdleTimeout
+        CapacityLimit
+        Backpressure
+        TaskRejected
+        RequestComplete
+        InternalFailure
+    }
+    enum ScreenFrameFlowState {
+        Idle
+        FramePending
+        FramePendingWithQueuedRequest
+    }
+    Context *-left- State : state
+    State -left-> ConnectionPhase : m_phase
+    Context --> ConnectionCloseReason : closeReason · atomic
+    Context --> ScreenFrameFlowState : screenFrameState
+}
+
+package "目录与下载进度" #FFF8EA {
+    class "FileTransferState\n<size:11>internal/RemoteControlTransportImpl.h</size>" as Transfer <<struct>> {
+        + file: ifstream
+        + remainingBytes: qint64
+        + headerPending: bool
+        + finished: bool
+        + FileTransferState(kind: FileTransferKind)
+    }
+    enum FileTransferKind {
+        Directory
+        Download
+    }
+    class QDirIterator <<Qt>> {
+        + hasNext() const: bool
+        + next(): QString
+        + fileInfo() const: QFileInfo
+    }
+    Transfer --> FileTransferKind : kind
+    Transfer *-- QDirIterator : directoryIterator  [0..1]\nunique_ptr
+}
+
+Transport *-- "1" Impl : m_impl · unique_ptr
+Impl .up.> Log :  结构化事件
+Impl *-- "1" Winsock : m_winsockRuntime
+Impl *-- "3" TaskPool : 打开文件、文件传输、截图
+Impl *-- "1" Registry : m_connectionRegistry
+Impl ..> Op : 创建、投递、回收
+Registry o-- "0..*" Context : m_connectionsBySocket
+Op o-- Context : connection  [0..1]\n仅收发时持有
+Context o-right- Transfer : fileTransfer  [0..1]
+
+legend bottom left
+  **读图**　实心菱形表示值成员或 unique_ptr，空心菱形表示 shared_ptr，实线箭头指向借用对象或枚举，虚线表示依赖，空心三角表示继承。
+  **源码**　运行时、连接与 I/O 类型在 RemoteControlTransportImpl.h 的 iocp_detail 中声明。图中用 ConnPtr 简写 shared_ptr<ConnectionContext>。
+  **接入**　AcceptEx 成功后由注册表登记连接。首个完整 Packet 决定角色，注册表同时检查流连接配额。只有 AwaitingRequest 能转入业务阶段。
+  **回收**　投递前登记在途操作。同步投递失败时回滚，其他操作收到完成通知后扣减计数并取回对象，失败和取消的通知也要处理。
+  **发送**　每条连接同一时刻最多各有一次接收和发送。部分发送会从 sendOffset 继续。当前批次全部发送完成且队列为空时才安排下一批。
+  **文件**　目录每批最多 64 个普通条目，下载每块最多 64 KiB。Impl 提交的续传任务共享传输进度，仅弱引用连接。删除也走文件池，无需 FileTransferState。
+  **画面**　每条连接至多再记一次取帧请求。Impl 缓存完整数据包，16 ms 内可供其他连接复用，同一连接不会重复取得同一编号的缓存帧。
+  **关闭**　只有成功进入 Closing 的线程负责注销和关闭套接字。已投递的收发仍持有连接引用，进入 Closed 后也能回收迟到的通知。
+  **停机**　stop() 阻止新投递，关闭监听和连接，停止任务池与空闲监控，等待在途计数归零后再唤醒并回收完成线程。
+endlegend
+@enduml

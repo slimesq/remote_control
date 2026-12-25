@@ -1,0 +1,262 @@
+@startuml
+title RemoteControlClient　·　客户端类图
+
+skinparam defaultFontName "Microsoft YaHei UI"
+skinparam defaultFontColor #1E334A
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam classBackgroundColor #F8FAFC
+skinparam classBorderColor #64748B
+skinparam classHeaderBackgroundColor #E6EEF7
+skinparam classFontStyle bold
+skinparam classAttributeFontSize 13
+skinparam stereotypeFontSize 11
+skinparam arrowColor #475569
+skinparam arrowFontColor #304C69
+skinparam arrowFontSize 12
+skinparam packageStyle rectangle
+skinparam packageBorderColor #94A3B8
+skinparam packageTitleAlignment left
+skinparam packageFontColor #21425F
+skinparam titleFontSize 21
+skinparam legendBackgroundColor #F8FAFC
+skinparam legendBorderColor #CBD5E1
+skinparam legendFontSize 14
+skinparam nodesep 44
+skinparam ranksep 54
+hide empty members
+
+package "构建与入口" #F1F5F9 {
+    class "src/client/CMakeLists.txt\n<size:11>Qt Core · Gui · Widgets · Network</size>\n<size:11>RemoteControlCommon</size>" as Build <<artifact>>
+    class "ClientMain.cpp\n<size:11>main() · QApplication 与 MainWindow</size>\n<size:11>设定地址 → show() → app.exec()</size>" as Main <<artifact>>
+    Build -[hidden]right- Main
+}
+
+package "GUI 线程 · 窗口与交互" #EDF5FF {
+    class "MainWindow\n<size:11>MainWindow.h / .cpp / .ui</size>" as MainWindow <<QMainWindow>> {
+        - m_ui: unique_ptr<Ui::MainWindow>
+        - m_remoteScreenWindow: RemoteScreenWindow*
+        - m_downloadProgressDialog: QProgressDialog*
+        - m_activeDownloadPath: QString
+        - m_connectionVerified: bool
+        - m_remotePathCommandPending: bool
+        + setEndpoint(host: const QString&, port: quint16): void
+        - wireSignals(): void
+        - requestSelectedDirectory(item, forceRefresh = false): void
+        - updateDirectoryView(path, entries): void
+        - downloadSelectedFile(): void
+        - showRemoteScreenWindow(): void
+    }
+    enum "DirectoryLoadState\n<size:11>MainWindow.cpp</size>" as DirectoryLoadState {
+        Unloaded
+        Loading
+        Loaded
+        Refreshing
+    }
+    class "RemoteScreenWindow\n<size:11>RemoteScreenWindow.h / .cpp / .ui</size>" as RemoteScreenWindow <<QDialog>> {
+        - m_ui: unique_ptr<Ui::RemoteScreenWindow>
+        - m_screenWidget: RemoteScreenWidget*
+        - m_frameRequestTimer: QTimer*
+        - m_frameRequestElapsed: QElapsedTimer
+        # showEvent(event: QShowEvent*): void
+        # closeEvent(event: QCloseEvent*): void
+        - requestNextFrame(): void
+        - scheduleNextFrame(): void
+    }
+    class "RemoteScreenWidget\n<size:11>RemoteScreenWidget.h / .cpp</size>" as RemoteScreenWidget <<QWidget>> {
+        - m_screenImage: QImage
+        - m_moveEventTimer: QTimer*
+        - m_pendingMoveEvent: MouseEventPacket
+        - m_hasPendingMoveEvent: bool
+        + setImage(image: const QImage&): void
+        + cancelPendingMouseMove(): void
+        # paintEvent(event: QPaintEvent*): void
+        # mouseMoveEvent(event: QMouseEvent*): void
+        - mapToRemote(point: const QPoint&) const: QPoint
+        - flushPendingMoveEvent(): void
+        -- 信号 --
+        + mouseEventCreated(event: const MouseEventPacket&): void
+    }
+    MainWindow .left.> DirectoryLoadState : 目录树节点
+    MainWindow *-right- "0..1" RemoteScreenWindow
+    RemoteScreenWindow *-right- "1" RemoteScreenWidget : 经容器持有
+}
+
+package "GUI 线程 · 请求分派与短连接" #ECF9F5 {
+    class "RemoteClient\n<size:11>RemoteClient.h / .cpp</size>" as RemoteClient <<QObject>> {
+        - m_host: QString
+        - m_port: quint16
+        - m_screenStreamThread: QThread*
+        - m_controlStreamThread: QThread*
+        - m_fileDownloadThread: QThread*
+        - m_screenFramePending: bool
+        - m_endpointGeneration, m_downloadGeneration: quint64
+        - m_screenStreamGeneration, m_controlStreamGeneration: quint64
+        + setEndpoint(host: const QString&, port: quint16): void
+        + testConnection(): void
+        + requestDriveList(): void
+        + requestDirectoryListing(path: const QString&): void
+        + openRemoteFile(path: const QString&): void
+        + deleteRemotePath(path: const QString&): void
+        + downloadRemoteFile(remotePath, localPath): void
+        + requestScreenFrame(): void
+        + sendMouseEvent(event: const MouseEventPacket&): void
+        + lockRemote(), unlockRemote(): void
+        + stopScreenStream(), stopControlStream(): void
+        - isDownloadGenerationCurrent(endpointGen, downloadGen) const: bool
+        -- 信号 --
+        + directoryListFinished(path, entries, success, message): void
+        + downloadProgress(remotePath, received, total): void
+        + screenFrameReady(image: const QImage&): void
+        + screenFrameRequestFinished(): void
+        + controlCommandFinished(command, context, success, message): void
+    }
+    class "OneShotRequest\n<size:11>RemoteClient.cpp · RemoteClient 的 friend</size>" as OneShotRequest <<QObject>> {
+        - m_client: RemoteClient*
+        - m_command: Command
+        - m_generation: quint64
+        - m_socket: QTcpSocket
+        - m_timeoutTimer: QTimer*
+        - m_buffer: QByteArray
+        - m_entries: QList<FileEntry>
+        - m_callbackDepth: int
+        + start(): void
+        - onReadyRead(): void
+        - handlePacket(packet: const Packet&): void
+        - handleDirectoryPacket(payload: const QByteArray&): void
+        - discardStaleResult(): void
+        - requestDeletion(): void
+    }
+    enum "RequestState" as RequestState {
+        Active
+        Finished
+        CleanupDeferred
+        DeletionScheduled
+    }
+    class "CallbackScope\n<size:11>OneShotRequest 内嵌类</size>" as CallbackScope {
+        - m_request: OneShotRequest*
+        + CallbackScope(request: OneShotRequest*)
+        + ~CallbackScope()
+    }
+    class "QThread\n<size:11>Qt Core · 线程管理对象</size>" as Thread <<Qt>> {
+        + start()
+        + quit()
+        + wait()
+        + finished()
+    }
+    RemoteClient *-left- "0..*" OneShotRequest
+    OneShotRequest -left-> RequestState : m_state
+    OneShotRequest .left.> CallbackScope : 回调栈上创建
+    RemoteClient *-right- "3" Thread
+}
+
+package "下载" #FFF8EA {
+    class "FileDownloadWorker\n<size:11>FileDownloadWorker.h / .cpp</size>" as FileDownloadWorker <<QObject>> {
+        - m_socket: QTcpSocket*
+        - m_timeoutTimer: QTimer*
+        - m_endpointGeneration, m_downloadGeneration: quint64
+        - m_expectedFileSize, m_writtenBytes: qint64
+        + startDownload(host, port, remotePath, localPath, epGen, dlGen): void
+        + cancelActiveDownload(epGen, dlGen): void
+        + shutdown(): void
+        - processPacket(payload: const QByteArray&): void
+        - completeSuccessfully(): void
+        - fail(message: const QString&): void
+        -- 信号 --
+        + progress(epGen, dlGen, remotePath, received, total): void
+        + finished(epGen, dlGen, remotePath, localPath, success, message): void
+    }
+    enum DownloadState {
+        Idle
+        Downloading
+        ShuttingDown
+    }
+    class QSaveFile <<Qt>> {
+        + write(data): qint64
+        + commit(): bool
+        + cancelWriting(): void
+    }
+    FileDownloadWorker --> DownloadState : m_state
+    FileDownloadWorker *-- QSaveFile : m_outputFile  [0..1]\nunique_ptr
+}
+
+package "画面流" #EDF5FF {
+    class "ScreenStreamWorker\n<size:11>ScreenStreamWorker.h / .cpp</size>" as ScreenStreamWorker <<QObject>> {
+        - m_socket: QTcpSocket*
+        - m_timeoutTimer: QTimer*
+        - m_generation: quint64
+        - m_buffer: QByteArray
+        + requestFrame(host, port, generation): void
+        + closeConnection(): void
+        + shutdown(): void
+        - sendFrameRequest(): void
+        - onReadyRead(): void
+        - failRequest(message, abortConnection): void
+        -- 信号 --
+        + frameReady(generation, image: const QImage&): void
+        + requestFinished(generation): void
+        + failed(generation, message): void
+    }
+    enum ScreenStreamState {
+        Idle
+        FramePending
+        ShuttingDown
+    }
+    ScreenStreamWorker --> ScreenStreamState : m_state
+}
+
+package "控制流" #F6F2FF {
+    class "ControlStreamWorker\n<size:11>ControlStreamWorker.h / .cpp</size>" as ControlStreamWorker <<QObject>> {
+        - m_socket: QTcpSocket*
+        - m_timeoutTimer: QTimer*
+        - m_pendingCommands: QQueue<ControlCommand>
+        - m_inFlightCommand: optional<ControlCommand>
+        + sendMouseEvent(host, port, event, generation): void
+        + sendCommand(host, port, command, context, generation): void
+        + closeConnection(): void
+        + shutdown(): void
+        - sendHandshake(): void
+        - enqueueCommand(host, port, command): void
+        - sendNextCommand(): void
+        {static} - isMouseMoveOnly(command: const ControlCommand&): bool
+        -- 信号 --
+        + commandCompleted(generation, command, context, message): void
+        + commandFailed(generation, command, context, message): void
+    }
+    enum ControlStreamState {
+        Disconnected
+        Connecting
+        Handshaking
+        Ready
+        ShuttingDown
+    }
+    class ControlCommand <<struct>> {
+        + command: Command
+        + payload: QByteArray
+        + context: QString
+        + generation: quint64
+    }
+    ControlStreamWorker --> ControlStreamState : m_state
+    ControlStreamWorker *-- ControlCommand : 待发 0..128\n在途 0..1
+}
+
+Main ..> MainWindow : main() 栈对象
+MainWindow *-- "1" RemoteClient : m_client
+RemoteScreenWindow --> RemoteClient : m_client · 借用
+RemoteScreenWidget ..> RemoteClient : 窗口连接信号\nmouseEventCreated → sendMouseEvent()
+RemoteClient --> "1" FileDownloadWorker :  m_fileDownloadWorker
+RemoteClient --> "1" ScreenStreamWorker : m_screenStreamWorker
+RemoteClient --> "1" ControlStreamWorker : m_controlStreamWorker
+
+legend bottom left
+  **读图**　实心菱形表示值成员、独占所有权或 Qt 父子关系，实线箭头指向借用对象或枚举类型，虚线表示依赖或信号转发。Qt 派生类在名称上方标注基类。
+  **符号**　+、−、# 分别表示 public、private、protected。下划线表示静态成员。epGen 和 dlGen 分别指服务端地址和下载任务的版本号。
+  **短连接**　测试、列盘、列目录、打开和删除各创建一个 OneShotRequest。目录条目累积到结束标记。嵌套回调全部返回后才安排删除。
+  **跨线程**　RemoteClient 持有三个 QThread 管理对象，通过队列向各线程中的 worker 发请求。每个 worker 自管套接字和超时定时器。
+  **下载**　每次下载新建连接。地址或下载批次变化后，旧进度和结果会被丢弃。收齐声明的字节数并且 QSaveFile::commit() 成功后才报告下载成功。
+  **画面**　screenFrameReady 交给 setImage()。screenFrameRequestFinished 触发 scheduleNextFrame()，同一时间只请求一帧，目标周期约 33 ms。
+  **控制**　ControlChannel 握手成功后逐条发送。只合并队尾相邻的鼠标移动，按下和释放仍按顺序发送。
+  **退出**　关监控窗口会停止画面与控制连接。RemoteClient 析构时才让各 worker 执行 shutdown()，线程发出 finished 后由 deleteLater() 回收 worker。
+endlegend
+@enduml

@@ -151,14 +151,11 @@ private:
      */
     [[nodiscard]] static QString joinPath(QString const& _basePath, QString const& _fileName);
 
-    /// @uml{composition}
     /// Parent-owned client facade shared by all window operations.
     RemoteClient* m_client{nullptr};
-    /// @uml{composition}
     /// Parent-owned remote-screen dialog.
     RemoteScreenWindow* m_remoteScreenWindow{nullptr};
     std::unique_ptr<Ui::MainWindow> m_ui;  ///< Generated main-window user interface.
-    /// @uml{composition}
     /// Progress dialog for the active download.
     QProgressDialog* m_downloadProgressDialog{nullptr};
     QString m_activeDownloadPath;            ///< Remote path of the active download.

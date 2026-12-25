@@ -1,0 +1,162 @@
+@startuml
+title RemoteControlCommon　·　公共协议类图
+
+skinparam defaultFontName "Microsoft YaHei UI"
+skinparam defaultFontColor #1E334A
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam classBackgroundColor #F8FAFC
+skinparam classBorderColor #64748B
+skinparam classHeaderBackgroundColor #E6EEF7
+skinparam classFontStyle bold
+skinparam classAttributeFontSize 13
+skinparam stereotypeFontSize 11
+skinparam arrowColor #475569
+skinparam arrowFontColor #304C69
+skinparam arrowFontSize 12
+skinparam packageStyle rectangle
+skinparam packageBorderColor #94A3B8
+skinparam packageTitleAlignment left
+skinparam packageFontColor #21425F
+skinparam titleFontSize 21
+skinparam legendBackgroundColor #F8FAFC
+skinparam legendBorderColor #CBD5E1
+skinparam legendFontSize 14
+skinparam nodesep 36
+skinparam ranksep 54
+hide empty members
+
+package "构建与使用方" #F1F5F9 {
+    class "RemoteControlClient\n<size:11>src/client · 四种请求路径</size>" as Client <<构建目标>> {
+        OneShotRequest · 普通请求
+        FileDownloadWorker · 下载
+        ScreenStreamWorker · 画面
+        ControlStreamWorker · 控制
+    }
+    class "src/common/CMakeLists.txt\n<size:11>静态库 · 链接 Qt Core</size>\n<size:11>include/common · namespace remote_control</size>" as Build <<artifact>>
+    class "RemoteControlTransport::Impl\n<size:11>server_transport/src · 服务端分派</size>" as Impl <<调用方>> {
+        - processReceivedPackets(connection): bool
+        - handleInitialPacket(connection, packet): bool
+        - handleControlPacket(connection, packet): bool
+        - enqueuePacket(connection, packet): bool
+    }
+    Client -[hidden]right- Build
+    Build -[hidden]right- Impl
+}
+
+package "TCP 消息 · remote_control" #EDF5FF {
+    class "Packet.cpp\n<size:11>匿名命名空间</size>" as Reads <<自由函数>> {
+        readUInt16LE(bytes: const QByteArray&, offset: int): quint16
+        readUInt32LE(bytes: const QByteArray&, offset: int): quint32
+    }
+    class "Packet\n<size:11>Packet.h / Packet.cpp</size>" as Packet {
+        {static} + Header: quint16 = 0xFEFF
+        {static} + MaximumPayloadSize: int = 64 × 1024 × 1024
+        {static} + MaximumSerializedSize: int = MaximumPayloadSize + 10
+        + command: Command = Command::TestConnection
+        + payload: QByteArray
+        + Packet()
+        + Packet(command: Command, payload: QByteArray = {})
+        + checksum() const: quint16
+        + serialize() const: QByteArray
+        {static} + tryParse(buffer: QByteArray&): optional<Packet>
+    }
+    enum "Command\n<size:11>Protocol.h · quint16</size>" as Command {
+        ListDrives = 1
+        ListDirectory = 2
+        RunFile = 3
+        DownloadFile = 4
+        MouseEvent = 5
+        WatchScreen = 6
+        LockMachine = 7
+        UnlockMachine = 8
+        DeleteFile = 9
+        ControlChannel = 10
+        TestConnection = 1981
+    }
+    Packet .left.> Reads : tryParse()
+    Packet -right-> Command : command
+}
+
+package "目录条目" #ECF9F5 {
+    class "FileEntry\n<size:11>Protocol.h / Protocol.cpp</size>" as FileEntry <<struct>> {
+        + isInvalid: bool = false
+        + isDirectory: bool = false
+        + hasNext: bool = true
+        + fileName: QString
+        + toPayload() const: QByteArray
+        {static} + fromPayload(payload: const QByteArray&): FileEntry
+    }
+    class "Protocol.cpp\n<size:11>匿名命名空间</size>" as EntryFormat <<常量与函数>> {
+        FileEntryPayloadVersion: quint8 = 1
+        InvalidFlag: quint8 = 0x01
+        DirectoryFlag: quint8 = 0x02
+        HasNextFlag: quint8 = 0x04
+        KnownFlags: quint8 = 0x07
+        FileEntryHeaderSize: int = 6
+        invalidFileEntry(): FileEntry
+    }
+    FileEntry ..> EntryFormat : 版本、标志位、错误条目
+}
+
+package "状态响应与文本" #FFF8EA {
+    class "remote_control\n<size:11>Protocol.h / Protocol.cpp</size>" as Status <<自由函数>> {
+        makeStatusPayload(success: bool, message: const QString&): QByteArray
+        parseStatusPayload(payload: const QByteArray&, messageOut: QString*): bool
+    }
+    enum "StatusCode\n<size:11>Protocol.h · quint8</size>" as StatusCode {
+        Failure = 0
+        Success = 1
+    }
+    class "remote_control\n<size:11>Protocol.h / Protocol.cpp</size>" as Text <<自由函数>> {
+        encodeUtf8(text: const QString&): QByteArray
+        decodeUtf8(data: const QByteArray&): QString
+    }
+    Status --> StatusCode : 首字节
+    Status ..> Text : 可选消息
+}
+
+package "鼠标事件" #F6F2FF {
+    class "MouseEventPacket\n<size:11>Protocol.h · #pragma pack(push, 1) · 12 字节</size>" as MouseEventPacket <<struct>> {
+        + action: quint16 = MouseAction::Move
+        + button: quint16 = MouseButton::None
+        + x: qint32 = 0
+        + y: qint32 = 0
+    }
+    enum "MouseAction\n<size:11>Protocol.h · quint16</size>" as MouseAction {
+        Click = 0
+        DoubleClick = 1
+        Press = 2
+        Release = 3
+        Move = 4
+    }
+    enum "MouseButton\n<size:11>Protocol.h · quint16</size>" as MouseButton {
+        Left = 0
+        Right = 1
+        Middle = 2
+        None = 8
+    }
+    MouseEventPacket -left-> MouseAction : action
+    MouseEventPacket -right-> MouseButton : button
+}
+
+Client ..> Packet : 请求序列化与响应解析
+Impl ..> Packet : 请求解析与响应序列化
+Build -[hidden]down- Packet
+Command ..> FileEntry : ListDirectory 响应
+Command ..> Status : 打开、删除、握手与控制响应
+Command ..> MouseEventPacket : MouseEvent 请求
+FileEntry ..> Text : 文件名
+
+legend bottom left
+  **读图**　实线箭头标出字段采用的枚举。虚线表示调用依赖或命令对应的载荷格式。标注自由函数的框按源码位置归组，下划线表示静态成员。
+  **帧格式**　默认端口 9527。小端序依次写入包头 FF FE（2 字节）、长度 N + 4（4 字节）、命令（2 字节）、载荷（N 字节）和校验和（2 字节）。
+  **拆包**　整帧共 N + 10 字节。校验和取载荷各无符号字节之和的低 16 位。tryParse() 每次取出一帧，半包保留，长度或校验错误时重新查找包头。
+  **短请求**　TestConnection 返回同命令的空包。ListDrives 返回逗号分隔的 UTF-8 文本。ListDirectory、RunFile、DeleteFile 和 DownloadFile 使用 UTF-8 路径。
+  **目录**　载荷由版本、标志、4 字节的文件名长度（按字节计）和 UTF-8 文件名组成。先判断 isInvalid，再看 hasNext。正常结束标记不计入目录条目。
+  **下载**　首个响应载荷是 8 字节的 qint64 文件长度。负数表示无法读取，零表示空文件，正数表示后续数据包应累计收到的字节数。
+  **画面**　WatchScreen 请求的载荷为空，成功响应携带 PNG。鼠标输入另走控制连接，MouseEventPacket 中的坐标已经映射到远端屏幕。
+  **状态**　RunFile、DeleteFile、ControlChannel、MouseEvent、LockMachine 和 UnlockMachine 共用状态响应。只有首字节为 1 才算成功。
+endlegend
+@enduml

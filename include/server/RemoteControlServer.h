@@ -45,7 +45,6 @@ private:
     /** @brief Stops the IOCP transport once during application shutdown. */
     void shutdownTransport();
 
-    /// @uml{composition}
     /// Parent-owned GUI screen-lock service.
     ScreenLockService* m_screenLockService{nullptr};
     std::unique_ptr<WindowsRemoteControlHostServices>

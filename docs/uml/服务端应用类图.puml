@@ -1,0 +1,194 @@
+@startuml
+title RemoteControlServer　·　服务端应用类图
+
+skinparam defaultFontName "Microsoft YaHei UI"
+skinparam defaultFontColor #1E334A
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam classBackgroundColor #F8FAFC
+skinparam classBorderColor #64748B
+skinparam classHeaderBackgroundColor #E6EEF7
+skinparam classFontStyle bold
+skinparam classAttributeFontSize 13
+skinparam stereotypeFontSize 11
+skinparam arrowColor #475569
+skinparam arrowFontColor #304C69
+skinparam arrowFontSize 12
+skinparam packageStyle rectangle
+skinparam packageBorderColor #94A3B8
+skinparam packageTitleAlignment left
+skinparam packageFontColor #21425F
+skinparam titleFontSize 21
+skinparam legendBackgroundColor #F8FAFC
+skinparam legendBorderColor #CBD5E1
+skinparam legendFontSize 14
+skinparam nodesep 54
+skinparam ranksep 65
+hide empty members
+
+package "构建与入口" #F1F5F9 {
+    class "src/server/CMakeLists.txt\n<size:11>Qt Core · Gui · Widgets</size>\n<size:11>RemoteControl::ServerTransport</size>" as Build <<artifact>>
+    class "ServerMain.cpp\n<size:11>main() · QApplication 与命令行参数</size>\n<size:11>WindowsPlatformIntegration · 启动项、权限与进程交接</size>\n<size:11>start(port) → 可选托盘和定时测试 → app.exec()</size>" as Main <<artifact>>
+    Build -[hidden]right- Main
+}
+
+package "应用装配与托盘 · GUI 线程" #EDF5FF {
+    class "RemoteControlServer\n<size:11>RemoteControlServer.h / .cpp</size>" as Server <<QObject>> {
+        - m_screenLockService: ScreenLockService*
+        - m_hostServices: unique_ptr<WindowsRemoteControlHostServices>
+        - m_transport: unique_ptr<RemoteControlTransport>
+        + start(port: quint16 = DefaultServerPort): bool
+        + listeningPort() const: quint16
+        + screenLockService() const: ScreenLockService*
+        - shutdownTransport(): void
+    }
+    class "ServerTrayController\n<size:11>ServerTrayController.h / .cpp</size>" as Tray <<QObject>> {
+        - m_server: RemoteControlServer*
+        - m_trayIcon: QSystemTrayIcon*
+        - m_trayMenu: QMenu*
+        - m_statusAction, m_elevateAction: QAction*
+        - m_installStartupAction, m_removeStartupAction: QAction*
+        - m_lockAction, m_unlockAction, m_lockTestAction: QAction*
+        - m_quitAction: QAction*
+        + show(): void
+        - refreshActionState(): void
+        - showInfo(title, message): void
+        - showError(title, message): void
+    }
+    Tray -left-> Server : m_server\n借用
+}
+
+package "传输库 · 公共接口" #F1F5F9 {
+    class "RemoteControlTransport\n<size:11>server_transport/include/RemoteControlTransport.h</size>" as Transport {
+        - m_impl: unique_ptr<Impl>
+        + RemoteControlTransport(hostServices)
+        + RemoteControlTransport(hostServices, options)
+        + start(port: quint16 = DefaultServerPort): bool
+        + stop(): void
+        + listeningPort() const: quint16
+    }
+    interface "RemoteControlHostServices\n<size:11>server_transport/include/RemoteControlHostServices.h</size>" as Host {
+        + localDriveRoots() const: QStringList
+        + isFilePathAllowed(path: const QString&) const: bool
+        + openFile(path: const QString&): bool
+        + sendMouseEvent(event: const MouseEventPacket&): bool
+        + captureScreenPng(): QByteArray
+        + requestScreenLock(locked: bool): bool
+    }
+    Transport --> "1" Host : Impl::m_hostServices\n借用接口引用
+}
+
+package "主机服务适配" #ECF9F5 {
+    class "WindowsRemoteControlHostServices\n<size:11>internal/WindowsRemoteControlHostServices.h</size>\n<size:11>WindowsRemoteControlHostServices.cpp</size>" as Adapter {
+        - m_screenLockService: ScreenLockService&
+        + localDriveRoots() const: QStringList
+        + isFilePathAllowed(path: const QString&) const: bool
+        + openFile(path: const QString&): bool
+        + sendMouseEvent(event: const MouseEventPacket&): bool
+        + captureScreenPng(): QByteArray
+        + requestScreenLock(locked: bool): bool
+    }
+}
+
+package "模拟锁定" #FFF8EA {
+    class "ScreenLockService\n<size:11>ScreenLockService.h / .cpp</size>" as Lock <<QObject>> {
+        - m_screenLockWindow: unique_ptr<ScreenLockWindow>
+        - m_lockTestTimer: QTimer*
+        + lockScreen(): void
+        + unlockScreen(): void
+        + runTimedLockTest(seconds: int): void
+        + isScreenLocked() const: bool
+        -- 信号 --
+        + lockStateChanged(locked: bool): void
+        + timedLockTestFinished(): void
+    }
+    class "ScreenLockWindow\n<size:11>ScreenLockWindow.h / .cpp / .ui</size>" as Window <<QWidget>> {
+        - m_ui: unique_ptr<Ui::ScreenLockWindow>
+        - m_locked: bool
+        + lockScreen(): void
+        + unlockScreen(): void
+        + isScreenLocked() const: bool
+        # closeEvent(event: QCloseEvent*): void
+        # focusOutEvent(event: QFocusEvent*): void
+        # keyPressEvent(event: QKeyEvent*): void
+        -- 信号 --
+        + unlockRequested(): void
+    }
+    class "QTimer\n<size:11>Qt Core · 单次触发</size>" as Timer <<Qt>> {
+        + start(msec: int)
+        + stop()
+        + timeout()
+    }
+    Lock *-- "1" Window : m_screenLockWindow
+    Lock *-- Timer : m_lockTestTimer
+}
+
+package "Windows 平台实现" #F6F2FF {
+    class "WindowsPlatformIntegration\n<size:11>WindowsPlatformIntegration.h / .cpp</size>" as Platform {
+        {static} + sendGlobalMouseEvent(position, action, button): bool
+        {static} + setSystemUiLocked(locked: bool): bool
+        {static} + capturePrimaryScreenPng(): QByteArray
+        {static} + isLocalFilePath(path: const QString&): bool
+        {static} + openLocalFile(path: const QString&): bool
+        {static} + isRunningAsAdmin(): bool
+        {static} + relaunchElevated(arguments, errorMessage): bool
+        {static} + waitForProcessExit(processId, timeoutMs, errorMessage): bool
+        {static} + installStartupEntry(errorMessage): bool
+        {static} + removeStartupEntry(errorMessage): bool
+        {static} + startupEntryExists(): bool
+        {static} - startupRegistryPath(): QString
+        {static} - startupValueName(): QString
+        {static} - startupCommand(): QString
+    }
+    class "ScreenCaptureContext\n<size:11>WindowsPlatformIntegration.cpp · thread_local</size>" as Capture {
+        - m_memoryDc: HDC
+        - m_bitmap: HBITMAP
+        - m_previousObject: HGDIOBJ
+        - m_pixelData: void*
+        - m_width, m_height: int
+        + capturePng(): QByteArray
+        - ensureBuffer(screenDc: HDC, width: int, height: int): bool
+        - reset(): void
+    }
+    class "SystemUiLockState\n<size:11>WindowsPlatformIntegration.cpp · 进程静态对象</size>" as UiState <<struct>> {
+        + active: bool
+        + taskbarFound: bool
+        + taskbarWasVisible: bool
+        + cursorWasClipped: bool
+        + cursorBounds: RECT
+    }
+    class "Windows API\n<size:11>输入、文件和进程</size>" as Win32 <<外部依赖>> {
+        SendInput / SetCursorPos
+        ShellExecuteW
+        OpenProcess / WaitForSingleObject
+    }
+    Platform ..> Capture : screenCaptureContext()\n复用位图与内存 DC
+    Platform ..> UiState : systemUiLockState()\n记录与恢复原有状态
+    Platform ..> Win32 : 桌面与进程操作
+}
+
+Main ..> Server :  main() 栈对象
+Main ..> Tray : 可选 · 由 QApplication 持有
+Server *-- "1" Transport : m_transport
+Server *-- "1" Adapter : m_hostServices
+Server *-- Lock : m_screenLockService
+Adapter ..|> Host
+Transport -[hidden]right- Adapter
+Adapter -right-> Lock : m_screenLockService\nQt::QueuedConnection
+Tray ..> Lock : 锁定、解锁、定时测试\n查询并订阅状态
+Adapter ..> Platform : 路径、鼠标、截图
+Window ..> Platform : setSystemUiLocked()
+Tray ..> Platform : 托盘操作
+
+legend bottom left
+  **读图**　实心菱形表示独占或 Qt 父子关系，实线箭头表示借用，虚线箭头表示调用或信号依赖，空心三角指向接口。下划线表示静态方法。
+  **装配**　RemoteControlServer 先创建 ScreenLockService，再将它交给 Windows 适配器，最后把适配器作为主机接口传入传输库。
+  **启动**　main() 调用 WindowsPlatformIntegration 处理启动选项。监听成功后，可通过 server.screenLockService() 直接启动定时测试。
+  **托盘**　托盘可用且允许显示时才创建控制器。托盘图标是它的子对象，独立菜单在控制器销毁时收到 deleteLater()。
+  **线程**　IOCP 和任务池通过接口调用主机能力。requestScreenLock() 只确认请求已投递到 GUI 线程，窗口状态由 lockStateChanged 通知托盘。
+  **解锁**　窗口发出 unlockRequested 或单次定时器到期都能触发 unlockScreen()。定时测试到期还会发出 timedLockTestFinished。
+  **截图**　每个执行截图的线程复用自己的 ScreenCaptureContext。缓存已编码帧的工作由传输层负责。
+  **退出**　aboutToQuit 和析构都会调用 shutdownTransport()。先让传输库停止使用主机接口，随后才销毁适配器和锁定服务。
+endlegend
+@enduml

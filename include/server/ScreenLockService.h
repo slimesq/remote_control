@@ -52,7 +52,6 @@ signals:
 private:
     /** @brief Full-screen window used for simulated locking. */
     std::unique_ptr<ScreenLockWindow> m_screenLockWindow;
-    /// @uml{composition}
     /// Ends an active timed lock test.
     QTimer* m_lockTestTimer{nullptr};
 };

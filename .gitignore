@@ -3,7 +3,6 @@
 /build-*/
 /cmake-build-*/
 /.cache/
-/docs/uml/generated/
 
 # CMake generated files
 CMakeCache.txt

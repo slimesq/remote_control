@@ -55,7 +55,6 @@ public:
     [[nodiscard]] bool requestScreenLock(bool _locked) override;
 
 private:
-    /// @uml{association}
     /// Non-owning GUI-thread lock service.
     ScreenLockService& m_screenLockService;
 };
