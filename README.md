@@ -1,48 +1,43 @@
 # Remote Control Qt
 
-基于 Qt Widgets、TCP 和 Windows IOCP 的远程控制综合学习项目。它建立在 IOCP 基础知识之上，
-重点展示 Qt 客户端、Windows 服务端、异步传输和并发停机如何组合成完整应用。客户端使用 Qt
-异步网络接口，服务端使用 IOCP 和固定大小任务池；项目支持 VS Code 与 Qt Creator，并兼容
-Qt 5.15 和 Qt 6 的 MSVC Kit。
+Remote Control Qt 是一个用 C++17 和 Qt 开发的 Windows 远程控制学习项目。客户端通过 Qt Widgets
+提供文件浏览和远程监控界面，使用 Qt 异步网络接口发送请求、接收响应。服务端通过 IOCP 处理 TCP 收发，
+将文件操作、截图等耗时工作分派给不同的任务池。
 
 ## 功能
 
-- 测试客户端与服务端连接
+- 测试客户端与服务端之间的连接
 - 浏览远程磁盘和目录
 - 打开、下载和删除远程文件
 - 查看远程屏幕并发送鼠标操作
-- 应用级模拟锁定和解锁服务端主机界面
-- 服务端托盘、当前用户登录启动和管理员权限辅助功能
+- 在服务端模拟锁定和解锁桌面
+- 通过系统托盘管理服务端，设置当前用户登录时自动启动，或以管理员身份重新启动
 
 ## 项目结构
 
-- [`include/`](include/)：client、common 与 server 的项目头文件。
-- [`server_transport/`](server_transport/)：独立的 Windows IOCP 传输 target，内部按
-  `include`、`internal` 和 `src` 组织。
-- [`src/common/`](src/common/)：协议与数据包实现。
-- [`src/client/`](src/client/)：Qt 客户端实现。
-- [`src/server/`](src/server/)：Qt 服务端应用层与 Windows 主机能力适配。
-- [`tests/`](tests/)：协议、状态机、韧性测试与端到端 smoke test。
-- [`scripts/`](scripts/)：构建与运行入口。
-- [`.vscode/`](.vscode/)：VS Code 构建、调试和 clangd 配置。
-- [`.claude/skills/`](.claude/skills/)：项目编码与审查规则。
+项目生成两个应用程序，分别是客户端 `RemoteControlClient` 和服务端 `RemoteControlServer`。
+IOCP 传输层以静态库的形式链接到服务端。
 
-生成的程序：
-
-- `RemoteControlClient`：远程控制客户端。
-- `RemoteControlServer`：远程控制服务端。
-
-测试 target 及其覆盖范围统一列在[测试](#测试)章节。
+| 目录 | 内容 |
+| --- | --- |
+| [`include/`](include/) | 客户端、公共协议和服务端应用的头文件 |
+| [`src/client/`](src/client/) | 客户端窗口、请求分派和工作线程 |
+| [`src/common/`](src/common/) | 两端共用的命令、数据包和编解码逻辑 |
+| [`src/server/`](src/server/) | 服务端启动、托盘、模拟锁定和 Windows 主机服务 |
+| [`server_transport/`](server_transport/) | IOCP 传输库，包含公共接口、内部类型和实现 |
+| [`tests/`](tests/) | 常规测试和端到端 smoke test，覆盖范围见[测试](#测试) |
+| [`scripts/`](scripts/) | 构建和运行脚本 |
+| [`.vscode/`](.vscode/) | VS Code 构建、调试和 clangd 配置 |
+| [`.claude/skills/`](.claude/skills/) | 项目编码与审查规则 |
 
 ## 文档入口
 
-- [项目架构与设计](docs/项目架构与设计.md)从一次下载和鼠标操作讲起，串起两端架构、连接分工、
-  协议、背压和安全停机。文末附[源码阅读路线](docs/项目架构与设计.md#源码阅读路线)。
-- [项目自测](docs/项目自测.md)将客户端和服务端场景融入问答，附
-  [15 分钟复盘](docs/项目自测.md#15-分钟复盘)和逐题源码链接。
-- 第一次构建或查找参数：[构建与运行脚本](scripts/README.md)。
-- 学习 IOCP 基础概念与渐进练习：
-  [IOCP 基础学习路线](https://github.com/slimesq/IOCP/blob/main/docs/IOCP%E5%AD%A6%E4%B9%A0%E8%B7%AF%E7%BA%BF.md)。
+- [项目架构与设计](docs/项目架构与设计.md)从下载文件时操作远程桌面的场景讲起，解释连接分工、
+  任务调度、背压和停机顺序。可按需查看[模块类图](docs/项目架构与设计.md#核心模块)和[源码阅读路线](docs/项目架构与设计.md#源码阅读路线)。
+- [项目自测](docs/项目自测.md)包含 32 道场景题，每题都附有核对依据。时间有限时，可以按
+  [15 分钟复盘](docs/项目自测.md#15-分钟复盘)的顺序先做 10 道重点题。
+- [构建与运行脚本](scripts/README.md)介绍环境配置、构建步骤和脚本参数。
+- [IOCP 基础学习路线](https://github.com/slimesq/IOCP/blob/main/docs/IOCP%E5%AD%A6%E4%B9%A0%E8%B7%AF%E7%BA%BF.md)提供基础概念和分步练习。
 
 ## 环境要求
 
@@ -53,20 +48,22 @@ Qt 5.15 和 Qt 6 的 MSVC Kit。
 - Ninja（可独立安装，也可使用 Visual Studio 附带版本）
 - Qt 5.15 或 Qt 6，包含 Core、Gui、Widgets、Network
 - PowerShell 5.1 或更高版本
-- VS Code 或 Qt Creator
+- VS Code 或 Qt Creator（可选）
 
 ## 快速开始
+
+请在明确授权的受控环境中运行。任选以下一种方式，先启动服务端，再启动客户端。
+两端启动后，按[默认连接](#默认连接)中的步骤测试连接。
 
 ### VS Code
 
 1. 用 VS Code 打开仓库目录。
-2. 安装工作区推荐扩展：CMake Tools 负责 CMake preset/target，C/C++ 提供 MSVC 调试器，
+2. 安装工作区推荐的扩展。CMake Tools 管理 CMake 预设和构建目标，C/C++ 提供 MSVC 调试器，
    clangd 负责代码跳转、补全和诊断，Qt 扩展负责 Qt Kit 与 `.ui` 文件支持。
 3. 按 `Ctrl+Shift+B` 执行 Debug 增量构建。
-4. 按 `F5`，选择客户端、服务端或 smoke test；运行 smoke test 前需要先启动服务端。
+4. 选择 `Debug Remote Server`，按 `F5` 启动服务端，再选择 `Debug Remote Client` 启动客户端。
 
-> `RemoteControlSmokeTests` 会操作服务端主机，只能连接受控测试环境；副作用和安全边界见
-> [测试](#测试)。
+> `Debug Smoke Test` 会对已启动的服务端执行实际操作。运行前请查看[测试说明](#测试)。
 
 构建脚本和 CMake Tools 都会把当前配置的 `compile_commands.json` 同步到项目根目录，供
 `clangd` 完成跳转和索引。
@@ -82,42 +79,34 @@ Qt 5.15 和 Qt 6 的 MSVC Kit。
 
 # 终端 2：启动客户端
 .\scripts\Run.ps1 -Target client -BuildDir .\build\msvc-debug
-
-# 运行全部无系统副作用的 CTest 测试
-ctest --test-dir .\build\msvc-debug --output-on-failure
 ```
 
-更多参数参见 [脚本说明](scripts/README.md)。
+更多参数见[脚本说明](scripts/README.md)。常规测试的运行命令见[测试](#测试)。
 
 ### Qt Creator
 
 1. 使用 Qt Creator 打开根目录的 `CMakeLists.txt`。
 2. 选择 Qt 5.15 或 Qt 6 的 MSVC 64-bit Kit。
-3. 使用独立构建目录，避免与 VS Code 共用 CMake cache：
-   - Debug：`build/qtcreator-debug`
-   - Release：`build/qtcreator-release`
-4. 选择需要运行的 CMake target；测试 target 及其覆盖范围见[测试](#测试)章节。
+3. 使用独立的构建目录，避免与 VS Code 共用 CMake 缓存。建议分别使用
+   `build/qtcreator-debug` 和 `build/qtcreator-release`。
+4. 在 Qt Creator 生成的运行配置中选择目标，按需填写参数。
 
-Qt Creator 通常会自动为 CMake target 创建运行配置。常用参数：
+| 用途 | 运行目标 | 参数 |
+| --- | --- | --- |
+| 启动服务端，托盘可用时显示图标 | `RemoteControlServer` | 无 |
+| 启动客户端 | `RemoteControlClient` | 无 |
+| 启动服务端并禁用托盘 | `RemoteControlServer` | `--no-tray` |
+| 在受控环境中模拟锁定两秒 | `RemoteControlServer` | `--no-tray --lock-test 2` |
+| 对本机服务端执行 [smoke test](#测试) | `RemoteControlSmokeTests` | `127.0.0.1 9527` |
 
-- 启动客户端：选择 `RemoteControlClient`，无需参数。
-- 启动带托盘的服务端：选择 `RemoteControlServer`，无需参数。
-- 启动无托盘服务端：选择 `RemoteControlServer`，参数为 `--no-tray`。
-- 执行两秒模拟锁定测试：选择 `RemoteControlServer`，参数为
-  `--no-tray --lock-test 2`。
-- 测试本地服务端：选择 `RemoteControlSmokeTests`，参数为 `127.0.0.1 9527`。
+如果 Qt Creator 找不到 Qt DLL，可以创建 `Custom Executable`，将 `Program` 设为 `powershell.exe`，
+将 `Working directory` 设为 `%{sourceDir}`。在 `Arguments` 中填入下面这一行，按需将 `client` 换成 `server` 或 `smoke`。
 
-如果 Qt Creator 的运行环境找不到 Qt DLL，可以创建 `Custom Executable`：
+```text
+-ExecutionPolicy Bypass -File "%{sourceDir}/scripts/Run.ps1" -Target client -BuildDir "%{buildDir}"
+```
 
-- `Program`：`powershell.exe`
-- `Working directory`：`%{sourceDir}`
-- `Arguments`：在同一个参数栏中依次填写以下内容，并以空格分隔：
-  - `-ExecutionPolicy Bypass`
-  - `-File "%{sourceDir}/scripts/Run.ps1"`
-  - `-Target <client|server|smoke>`
-  - `-BuildDir "%{buildDir}"`
-
-脚本优先读取 `QTDIR`。Qt Kit 不在常见安装目录时，可以在 Qt Creator 的运行环境中设置：
+脚本优先读取 `QTDIR`。如果 Qt Kit 安装在非常用目录，可以在 Qt Creator 的运行环境中指定其路径。
 
 ```text
 QTDIR=<Qt Kit 根目录，例如 C:\Qt\6.8.3\msvc2022_64>
@@ -127,78 +116,81 @@ Qt Creator 生成的 `CMakeLists.txt.user`、`*.creator.user` 和 `build/` 内�
 
 ## 默认连接
 
-- 客户端默认连接地址：`127.0.0.1`
-- 客户端和服务端默认端口：`9527`
-- 服务端监听地址：所有本机 IPv4 网络接口（`INADDR_ANY`）
+客户端默认连接 `127.0.0.1:9527`。服务端默认在本机所有 IPv4 网络接口（`INADDR_ANY`）上监听
+`9527` 端口。在本机运行时，保留默认地址和端口即可。
 
-客户端只负责连接指定服务端，不会启动或管理服务端进程。本地开发时，请在两个终端中分别启动
-服务端和客户端。具体命令见前面的“PowerShell”快速开始。
+1. 点击 **Test Connection** 测试连接。成功后，主窗口会启用文件浏览和远程监控按钮。
+2. 点击 **Browse Files** 获取盘符列表，或点击 **Remote Monitor** 查看远程桌面。
+
+更改服务端地址或端口后，客户端会清空目录树和文件列表。再次浏览文件或打开监控窗口前，请重新测试连接。
 
 ## 命令行配置
 
-客户端参数：
+| 程序 | 参数 | 作用 |
+| --- | --- | --- |
+| 客户端 | `--server-host <host>` | 指定服务端地址，默认为 `127.0.0.1` |
+| 客户端 | `--server-port <port>` | 指定服务端端口，默认为 `9527` |
+| 服务端 | `-p, --port <port>` | 设置监听端口，默认为 `9527` |
+| 服务端 | `--no-tray` | 禁用系统托盘图标 |
+| 服务端 | `--lock-test <seconds>` | 启动后模拟锁定指定秒数，到时自动解锁，服务端继续运行 |
+| 服务端 | `--elevate` | 通过 Windows UAC 以管理员身份重新启动，保留其他参数并退出当前进程 |
+| 服务端 | `--install-startup` | 写入当前用户的 Windows 登录启动项后退出，不启动监听服务 |
+| 服务端 | `--remove-startup` | 删除当前用户的 Windows 登录启动项后退出，不启动监听服务 |
 
-- `--server-host <host>`：设置远程服务端地址，默认值为 `127.0.0.1`。
-- `--server-port <port>`：设置远程服务端端口，默认值为 `9527`。
-
-服务端参数：
-
-- `-p, --port <port>`：设置监听端口，默认值为 `9527`。
-- `--no-tray`：运行服务端，但不创建系统托盘图标。
-- `--lock-test <seconds>`：服务端启动后模拟锁定指定秒数，再自动解锁；服务端继续运行。
-- `--elevate`：使用 Windows UAC 启动新的管理员权限服务端，当前进程退出；其余参数会保留。
-- `--install-startup`：写入当前用户的 Windows 登录启动项后退出，不启动监听服务。
-- `--remove-startup`：删除当前用户的 Windows 登录启动项后退出，不启动监听服务。
-
-`Run.ps1` 对外提供常用的地址、端口、无托盘和模拟锁定测试参数；当前用户登录启动项和提权操作
-需要直接运行 `RemoteControlServer.exe`。
+`Run.ps1` 支持设置地址和端口、禁用托盘以及执行模拟锁定测试。若要通过命令行管理登录启动项或以管理员身份重启，请直接运行 `RemoteControlServer.exe`。
 
 ## 架构摘要
 
-- 客户端 GUI 位于主线程；屏幕流、控制流和下载分别使用一个常驻 `QThread`，其余单请求操作
-  使用 GUI 线程中的异步 socket。
-- 屏幕和控制使用独立长连接，避免图像流阻塞输入命令；所有连接进入同一个服务端监听端口。
-- `RemoteControlServer` 是唯一服务端程序；独立的 IOCP transport target 负责网络完成通知，
-  有界任务池负责阻塞业务，并通过 `RemoteControlHostServices` 接入 Windows/Qt 主机能力。
+- **客户端**在 GUI 线程异步处理普通短请求。下载、画面和控制各有一个常驻工作线程。
+- **连接**按需建立。每次下载都使用独立连接，画面和控制分别复用各自的长连接。鼠标命令无需等待文件或截图传完。
+- **服务端**在同一个端口接收所有连接，通过 IOCP 处理收发。文件池负责列目录、下载和删除，
+  截图池负责捕获和编码画面，命令池负责打开文件。传输层通过 `RemoteControlHostServices` 接口调用主机服务。
 
 相关设计见[四类连接](docs/项目架构与设计.md#四类连接)、
 [任务分工与背压](docs/项目架构与设计.md#任务分工与背压)和[关闭与停机](docs/项目架构与设计.md#关闭与停机)。
 
 ## 测试
 
-```powershell
-# 无需服务端，不修改系统状态
-ctest --test-dir .\build\msvc-debug --output-on-failure
+### 常规测试
 
-# 需要先启动服务端
+构建 Debug 版本后，在仓库根目录运行以下命令。五项测试均可独立运行，无需手动启动服务端。
+
+```powershell
+ctest --test-dir .\build\msvc-debug --output-on-failure
+```
+
+| 测试目标 | 验证内容 |
+| --- | --- |
+| `RemoteControlProtocolTests` | 非法长度后的解析恢复、拆分包头、目录条目的 UTF-8 编解码、无效条目和状态响应 |
+| `RemoteControlClientWorkerLifecycleTests` | 取消下载、丢弃未完成的文件、隔离旧任务的通知，以及有任务排队时销毁客户端 |
+| `RemoteControlTransportLifecycleTests` | 每轮新建传输层实例，在客户端尝试连接时停机，检查停机后监听端口是否归零 |
+| `RemoteControlConnectionStateTests` | 连接状态转换、并发关闭时只有一个线程取得关闭权、连接总数限制和长连接配额回收 |
+| `RemoteControlTransportResilienceTests` | 异常前缀、校验错误、超长声明、半包断开、连接角色错配，以及多线程下的短请求处理 |
+
+并发用例启动 **8 个线程，每个线程依次发送 16 次请求，共 128 次**。
+这个数字表示累计请求数，无法据此推断服务端的并发上限。详见[测试能证明什么](docs/项目自测.md#31-测试能证明什么)。
+
+### 端到端 smoke test
+
+**仅在明确授权的受控环境中运行。** `RemoteControlSmokeTests` 会实际截取屏幕、发送鼠标输入、
+创建和删除临时文件，还会请求服务端运行 `whoami.exe`。
+
+测试覆盖连接、盘符与目录查询、并发下载、客户端缓慢接收数据时的下载行为，以及画面和控制长连接。
+它还会检查服务端能否拒绝直接的网络路径，以及删除 junction 时能否保留其指向的目录。
+
+先启动服务端，再在另一个终端中运行以下命令。
+
+```powershell
 .\scripts\Run.ps1 -Target smoke -BuildDir .\build\msvc-debug
 ```
 
-- `RemoteControlProtocolTests`：覆盖 Packet 非法长度恢复、拆分包头、FileEntry/UTF-8、
-  无效负载和状态负载。
-- `RemoteControlClientWorkerLifecycleTests`：覆盖本地 TCP 下载取消、替换下载隔离、
-  临时文件回滚和三类 worker 析构回收。
-- `RemoteControlTransportLifecycleTests`：覆盖连续创建 transport、连接到达期间停止、
-  pending accept/receive 取消与线程回收。
-- `RemoteControlConnectionStateTests`：覆盖单向状态转换、并发关闭唯一性、总连接容量和
-  长连接配额回收。
-- `RemoteControlTransportResilienceTests`：覆盖损坏前缀、错误校验、超长声明、半包断开、
-  连接角色错配和 128 次并发请求。
-- `RemoteControlSmokeTests`：覆盖连接、磁盘与目录、直接网络路径拒绝、并发与慢客户端下载、
-  junction 自身安全删除、监控/控制长连接和文件执行。
-
-`RemoteControlSmokeTests` 会连接并操作正在运行的服务端，包括截图、鼠标输入、临时文件创建、
-下载、删除和文件执行验证，只应在受控测试环境运行。
-
 ## 安全提示
 
-该项目包含远程文件执行、删除、屏幕查看和输入控制能力。当前协议未提供身份认证或
-TLS 加密，不应直接暴露到公网或不可信网络。请仅在学习、测试或明确授权的受控环境中
-使用。
+服务端允许远程执行和删除文件、查看屏幕、控制鼠标。当前协议缺少身份认证和 TLS 加密，
+请仅在明确授权的受控环境中使用，切勿将服务端直接暴露到公网或其他不可信网络。
 
-文件操作会拒绝直接的 UNC 路径和映射网络盘，但当前只根据盘符根目录判断 drive type，
-尚未验证 junction 或 symbolic link 解析后的最终位置。因此它不是文件系统安全沙箱。
+文件操作会拒绝直接的 UNC 路径和映射网络盘。当前路径检查只根据盘符根目录判断驱动器类型，
+尚未验证 junction 或符号链接解析后的最终位置，无法提供文件系统沙箱级别的隔离。
 
-项目中的“锁定”是应用级模拟锁定：服务端显示全屏覆盖窗口、隐藏任务栏、限制鼠标并
-抢占键盘输入，`Ctrl+C` 可用于紧急解锁。它不等同于 Windows 会话锁定，也不能作为系统
-安全边界。
+项目中的「锁定」由应用模拟。服务端显示全屏覆盖窗口、隐藏任务栏、限制鼠标并抢占键盘输入。
+可按 `Ctrl+C` 紧急解锁。此功能无法替代 Windows 会话锁定，也不能作为系统安全边界。

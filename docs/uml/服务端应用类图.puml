@@ -183,10 +183,10 @@ Tray ..> Platform : 托盘操作
 
 legend bottom left
   **读图**　实心菱形表示独占或 Qt 父子关系，实线箭头表示借用，虚线箭头表示调用或信号依赖，空心三角指向接口。下划线表示静态方法。
-  **装配**　RemoteControlServer 先创建 ScreenLockService，再将它交给 Windows 适配器，最后把适配器作为主机接口传入传输库。
+  **装配**　RemoteControlServer 先创建 ScreenLockService，再创建引用该服务的 Windows 适配器，最后把适配器传给传输层。
   **启动**　main() 调用 WindowsPlatformIntegration 处理启动选项。监听成功后，可通过 server.screenLockService() 直接启动定时测试。
   **托盘**　托盘可用且允许显示时才创建控制器。托盘图标是它的子对象，独立菜单在控制器销毁时收到 deleteLater()。
-  **线程**　IOCP 和任务池通过接口调用主机能力。requestScreenLock() 只确认请求已投递到 GUI 线程，窗口状态由 lockStateChanged 通知托盘。
+  **线程**　IOCP 完成线程和任务池通过主机服务接口执行系统操作。requestScreenLock() 成功只表示请求已投递到 GUI 线程。锁定状态变化后，lockStateChanged 通知托盘更新。
   **解锁**　窗口发出 unlockRequested 或单次定时器到期都能触发 unlockScreen()。定时测试到期还会发出 timedLockTestFinished。
   **截图**　每个执行截图的线程复用自己的 ScreenCaptureContext。缓存已编码帧的工作由传输层负责。
   **退出**　aboutToQuit 和析构都会调用 shutdownTransport()。先让传输库停止使用主机接口，随后才销毁适配器和锁定服务。

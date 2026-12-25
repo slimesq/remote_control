@@ -153,8 +153,10 @@ legend bottom left
   **读图**　实线箭头标出字段采用的枚举。虚线表示调用依赖或命令对应的载荷格式。标注自由函数的框按源码位置归组，下划线表示静态成员。
   **帧格式**　默认端口 9527。小端序依次写入包头 FF FE（2 字节）、长度 N + 4（4 字节）、命令（2 字节）、载荷（N 字节）和校验和（2 字节）。
   **拆包**　整帧共 N + 10 字节。校验和取载荷各无符号字节之和的低 16 位。tryParse() 每次取出一帧，半包保留，长度或校验错误时重新查找包头。
-  **短请求**　TestConnection 返回同命令的空包。ListDrives 返回逗号分隔的 UTF-8 文本。ListDirectory、RunFile、DeleteFile 和 DownloadFile 使用 UTF-8 路径。
-  **目录**　载荷由版本、标志、4 字节的文件名长度（按字节计）和 UTF-8 文件名组成。先判断 isInvalid，再看 hasNext。正常结束标记不计入目录条目。
+  **请求载荷**　ListDirectory、RunFile、DeleteFile 和 DownloadFile 的请求均携带 UTF-8 编码的远程路径。下载使用独立连接。
+  **测试与盘符**　TestConnection 返回命令相同、载荷为空的响应。ListDrives 返回以逗号分隔的 UTF-8 盘符列表。
+  **目录**　条目包含版本、标志、文件名长度（4 字节）和 UTF-8 文件名。先检查 isInvalid，再用 hasNext 判断是否结束。正常结束标记不计入目录条目。
+  **目录错误**　服务端可以返回无效条目。客户端解析条目失败时也会将 isInvalid 设为 true，两种情况都会提示目录不可用。
   **下载**　首个响应载荷是 8 字节的 qint64 文件长度。负数表示无法读取，零表示空文件，正数表示后续数据包应累计收到的字节数。
   **画面**　WatchScreen 请求的载荷为空，成功响应携带 PNG。鼠标输入另走控制连接，MouseEventPacket 中的坐标已经映射到远端屏幕。
   **状态**　RunFile、DeleteFile、ControlChannel、MouseEvent、LockMachine 和 UnlockMachine 共用状态响应。只有首字节为 1 才算成功。
